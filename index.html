@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Context-Free Language · Teori Bahasa dan Otomata</title>
+<meta name="description" content="Website interaktif materi Context-Free Language (CFL) — Mata Kuliah Teori Bahasa dan Otomata." />
+
+<!-- ================================================================
+     TEMA AWAL: diterapkan sebelum halaman dirender agar tidak berkedip
+     ================================================================ -->
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('tbo-theme');
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) document.documentElement.classList.add('dark');
+    } catch (e) {}
+  })();
+</script>
+
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+        }
+      }
+    }
+  };
+</script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<!-- KaTeX untuk rumus matematika -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+<!-- Komponen utilitas Tailwind (bisa diubah di satu tempat) -->
+<style type="text/tailwindcss">
+  @layer components {
+    .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900; }
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40; }
+    .btn-primary { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
+    .btn-ghost { @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700; }
+    .eyebrow { @apply inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300; }
+    .h2 { @apply mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white; }
+    .lead { @apply mt-3 max-w-3xl text-slate-600 dark:text-slate-400; }
+    .h3 { @apply text-xl font-bold text-slate-900 dark:text-white; }
+    .icode { @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[0.88em] text-indigo-700 dark:bg-slate-800 dark:text-indigo-300; }
+    .tab-btn { @apply rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300; }
+    .field { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100; }
+    .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400; }
+  }
+</style>
+
+<!-- CSS khusus (state simulasi, SVG, animasi) -->
+<style>
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Navigasi aktif */
+  .nav-link.active { color: #4f46e5; background: rgba(99,102,241,.10); }
+  .dark .nav-link.active { color: #a5b4fc; background: rgba(129,140,248,.15); }
+
+  /* Tab aktif */
+  .tab-btn[aria-selected="true"] { background: #4f46e5 !important; color: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  /* Pita input (tape) */
+  .tape-cell { position: relative; }
+  .tape-cell.done { opacity: .35; }
+  .tape-cell.head { border-color: #6366f1 !important; background: #eef2ff !important; color: #3730a3 !important; box-shadow: 0 0 0 3px rgba(99,102,241,.25); }
+  .dark .tape-cell.head { background: #312e81 !important; color: #e0e7ff !important; }
+  .tape-cell.head::before { content: '▼'; position: absolute; top: -1.4rem; left: 50%; transform: translateX(-50%); color: #6366f1; font-size: .8rem; }
+
+  /* Animasi stack */
+  @keyframes popIn { from { opacity: 0; transform: translateY(-12px) scale(.94); } to { opacity: 1; transform: none; } }
+  .stack-new { animation: popIn .35s ease-out; }
+
+  /* Diagram state (SVG) */
+  .state-circle { fill: #ffffff; stroke: #6366f1; stroke-width: 2.5; transition: fill .25s, stroke .25s; }
+  .state-inner { fill: none; stroke: #6366f1; stroke-width: 1.5; }
+  .dark .state-circle { fill: #0f172a; stroke: #818cf8; }
+  .dark .state-inner { stroke: #818cf8; }
+  .state-label { fill: #1e293b; font: 700 15px 'JetBrains Mono', monospace; }
+  .dark .state-label { fill: #e2e8f0; }
+  .state-g.active .state-circle { fill: #6366f1; stroke: #4338ca; }
+  .state-g.active .state-inner { stroke: #e0e7ff; }
+  .state-g.active .state-label { fill: #fff; }
+  .state-g.accepted .state-circle { fill: #10b981; stroke: #047857; }
+  .state-g.accepted .state-inner { stroke: #d1fae5; }
+  .state-g.accepted .state-label { fill: #fff; }
+  .state-g.rejected .state-circle { fill: #f43f5e; stroke: #be123c; }
+  .state-g.rejected .state-label { fill: #fff; }
+  .edge-path { fill: none; stroke: #94a3b8; stroke-width: 1.75; transition: stroke .25s; }
+  .edge-label { fill: #475569; font: 500 12px 'JetBrains Mono', monospace; paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  .dark .edge-label { fill: #cbd5e1; stroke: #0f172a; }
+  .edge-g.active .edge-path { stroke: #10b981; stroke-width: 3; }
+  .edge-g.active .edge-label { fill: #059669; font-weight: 700; }
+  .dark .edge-g.active .edge-label { fill: #34d399; }
+  .svg-note { fill: #64748b; font: 500 11px 'Plus Jakarta Sans', sans-serif; }
+
+  /* Pohon (parse tree) */
+  .tree-line { stroke: #94a3b8; stroke-width: 1.5; }
+  .tree-var circle, .tree-var rect { fill: #eef2ff; stroke: #6366f1; stroke-width: 2; }
+  .tree-term circle, .tree-term rect { fill: #ecfdf5; stroke: #10b981; stroke-width: 2; }
+  .dark .tree-var circle, .dark .tree-var rect { fill: #1e1b4b; stroke: #818cf8; }
+  .dark .tree-term circle, .dark .tree-term rect { fill: #022c22; stroke: #34d399; }
+  .tree-var text { fill: #3730a3; font: 700 14px 'JetBrains Mono', monospace; }
+  .tree-term text { fill: #047857; font: 700 14px 'JetBrains Mono', monospace; }
+  .dark .tree-var text { fill: #c7d2fe; }
+  .dark .tree-term text { fill: #6ee7b7; }
+  .tree-frontier circle { stroke: #f59e0b !important; stroke-width: 3 !important; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .fade-in { animation: fadeIn .4s ease-out; }
+
+  /* Kuis */
+  .opt-correct { border-color: #10b981 !important; background: #ecfdf5 !important; color: #065f46 !important; }
+  .dark .opt-correct { background: rgba(16,185,129,.15) !important; color: #a7f3d0 !important; }
+  .opt-wrong { border-color: #f43f5e !important; background: #fff1f2 !important; color: #9f1239 !important; }
+  .dark .opt-wrong { background: rgba(244,63,94,.15) !important; color: #fecdd3 !important; }
+
+  /* Accordion */
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .acc-icon { transform: rotate(45deg); }
+
+  /* Scrollbar log */
+  .log-scroll::-webkit-scrollbar { width: 6px; }
+  .log-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  .dark .log-scroll::-webkit-scrollbar-thumb { background: #334155; }
+</style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200">
+
+<!-- ================================================================
+     NAVBAR (STICKY)
+     ================================================================ -->
+<header class="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+  <nav class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+    <a href="#beranda" class="flex shrink-0 items-center gap-2.5">
+      <span class="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 font-mono text-xs font-bold text-white">CFL</span>
+      <span class="leading-tight">
+        <span class="block text-sm font-bold text-slate-900 sm:text-base dark:text-white">Context-Free Language</span>
+        <span class="hidden text-xs text-slate-500 sm:block dark:text-slate-400">Teori Bahasa &amp; Otomata</span>
+      </span>
+    </a>
+
+    <div class="hidden items-center gap-1 text-sm font-medium md:flex">
+      <a href="#konsep" class="nav-link rounded-lg px-3 py-2 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300">Konsep</a>
+      <a href="#simulasi" class="nav-link rounded-lg px-3 py-2 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300">Simulasi</a>
+      <a href="#studi-kasus" class="nav-link rounded-lg px-3 py-2 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300">Studi Kasus</a>
+      <a href="#kuis" class="nav-link rounded-lg px-3 py-2 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300">Kuis</a>
+      <a href="#referensi" class="nav-link rounded-lg px-3 py-2 text-slate-600 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300">Referensi</a>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="themeToggle" type="button" aria-label="Ganti mode gelap/terang" class="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
+        <!-- ikon bulan (tampil di light mode) -->
+        <svg class="h-5 w-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <!-- ikon matahari (tampil di dark mode) -->
+        <svg class="hidden h-5 w-5 dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button id="menuToggle" type="button" aria-label="Buka menu" aria-expanded="false" class="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 md:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Menu mobile -->
+  <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-slate-800 dark:bg-slate-950">
+    <a href="#konsep" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium">Konsep</a>
+    <a href="#simulasi" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium">Simulasi</a>
+    <a href="#studi-kasus" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium">Studi Kasus</a>
+    <a href="#kuis" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium">Kuis</a>
+    <a href="#referensi" class="nav-link block rounded-lg px-3 py-2 text-sm font-medium">Referensi</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ================================================================
+     HERO SECTION
+     ================================================================ -->
+<section id="beranda" class="relative overflow-hidden">
+  <div class="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-indigo-400/20 blur-3xl dark:bg-indigo-600/20"></div>
+  <div class="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-emerald-300/20 blur-3xl dark:bg-emerald-600/10"></div>
+
+  <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2">
+    <div>
+      <span class="eyebrow">
+        <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+        Mata Kuliah · Teori Bahasa dan Otomata
+      </span>
+      <h1 class="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl lg:text-6xl dark:text-white">
+        Context-Free Language
+        <span class="block bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">Bahasa Bebas Konteks</span>
+      </h1>
+      <p class="mt-5 max-w-xl text-lg text-slate-600 dark:text-slate-400">
+        Memahami bahasa yang mampu mendeskripsikan <b>struktur bersarang</b> — dari tanda kurung hingga sintaks bahasa pemrograman — beserta mesin pengenalnya, <b>Pushdown Automata</b>.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="#konsep" class="btn btn-primary px-6 py-3 text-base shadow-sm">
+          Mulai Pelajari Materi
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0-6-6m6 6 6-6"/></svg>
+        </a>
+        <a href="#simulasi" class="btn btn-ghost px-6 py-3 text-base">Coba Simulasi PDA</a>
+      </div>
+      <dl class="mt-10 grid max-w-lg grid-cols-3 gap-4">
+        <div><dt class="text-xs text-slate-500 dark:text-slate-400">Hierarki Chomsky</dt><dd class="font-mono text-lg font-bold text-slate-900 dark:text-white">Tipe 2</dd></div>
+        <div><dt class="text-xs text-slate-500 dark:text-slate-400">Dikenali oleh</dt><dd class="font-mono text-lg font-bold text-slate-900 dark:text-white">PDA</dd></div>
+        <div><dt class="text-xs text-slate-500 dark:text-slate-400">Dipakai di</dt><dd class="font-mono text-lg font-bold text-slate-900 dark:text-white">Parser</dd></div>
+      </dl>
+    </div>
+
+    <!-- Kartu pratinjau grammar -->
+    <div class="card p-6 sm:p-8">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">Contoh grammar bebas konteks</span>
+        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">L = { aⁿbⁿ }</span>
+      </div>
+      <div class="mt-5 rounded-xl bg-slate-900 p-5 font-mono text-sm text-slate-100 dark:bg-black/40">
+        <div class="text-slate-400">// Aturan produksi</div>
+        <div class="mt-1"><span class="text-indigo-300">S</span> → a <span class="text-indigo-300">S</span> b</div>
+        <div><span class="text-indigo-300">S</span> → ε</div>
+        <div class="mt-4 text-slate-400">// Derivasi string "aaabbb"</div>
+        <div class="mt-1 leading-7">
+          <span class="text-indigo-300">S</span> ⇒ a<span class="text-indigo-300">S</span>b
+          ⇒ aa<span class="text-indigo-300">S</span>bb
+          ⇒ aaa<span class="text-indigo-300">S</span>bbb
+          ⇒ <span class="text-emerald-300">aaabbb</span>
+        </div>
+      </div>
+      <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
+        Jumlah <span class="icode">a</span> harus <b>sama persis</b> dengan jumlah <span class="icode">b</span>. Finite Automata tidak sanggup "menghitung" seperti ini — tetapi CFG dan PDA bisa.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     BAGIAN 1 — KONSEP DASAR & INTUISI
+     ================================================================ -->
+<section id="konsep" class="py-20">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    <span class="eyebrow">Bagian 1 · Konsep Dasar &amp; Intuisi</span>
+    <h2 class="h2">What, Why, How — dan Mesin Logikanya</h2>
+    <p class="lead">Kita mulai dari definisi formal, melihat posisinya dalam Hierarki Chomsky, memahami alasan kebutuhannya, cara kerjanya, lalu berkenalan dengan mesin yang mengenalinya.</p>
+
+    <!-- ---------- 1A. WHAT ---------- -->
+    <div class="mt-12">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">1</span>
+        <h3 class="h3">What — Apa itu Context-Free Language?</h3>
+      </div>
+      <div class="mt-5 grid gap-5 md:grid-cols-2">
+        <div class="card p-6">
+          <h4 class="font-bold text-slate-900 dark:text-white">Definisi Formal</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            <b>Context-Free Language (CFL)</b> adalah bahasa yang dapat dibangkitkan oleh <b>Context-Free Grammar (CFG)</b>. Sebuah CFG didefinisikan sebagai 4-tuple:
+          </p>
+          <div class="my-4 overflow-x-auto text-center">$$G = (V,\ \Sigma,\ R,\ S)$$</div>
+          <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+            <li><b class="font-mono text-indigo-600 dark:text-indigo-300">V</b> — himpunan variabel / non-terminal (mis. S, A, E)</li>
+            <li><b class="font-mono text-indigo-600 dark:text-indigo-300">Σ</b> — himpunan simbol terminal (alfabet, mis. a, b)</li>
+            <li><b class="font-mono text-indigo-600 dark:text-indigo-300">R</b> — aturan produksi berbentuk \(A \to \alpha\), dengan \(A \in V\) dan \(\alpha \in (V \cup \Sigma)^*\)</li>
+            <li><b class="font-mono text-indigo-600 dark:text-indigo-300">S</b> — simbol awal (start symbol), \(S \in V\)</li>
+          </ul>
+          <div class="mt-4 overflow-x-auto rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800/60">$$L(G) = \{\, w \in \Sigma^* \mid S \overset{*}{\Rightarrow} w \,\}$$</div>
+        </div>
+
+        <div class="card p-6">
+          <h4 class="font-bold text-slate-900 dark:text-white">Mengapa disebut "bebas konteks"?</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Ruas kiri setiap aturan <b>hanya satu variabel</b>. Artinya variabel tersebut boleh diganti <b>kapan saja</b>, tanpa peduli simbol apa yang ada di kiri atau kanannya (konteksnya).
+          </p>
+          <div class="mt-4 space-y-3">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Context-Free (Tipe 2)</div>
+              <div class="mt-1 font-mono text-sm">A → aBb</div>
+              <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">A selalu boleh diganti, di mana pun posisinya.</p>
+            </div>
+            <div class="rounded-xl border border-violet-200 bg-violet-50 p-4 dark:border-violet-500/30 dark:bg-violet-500/10">
+              <div class="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">Context-Sensitive (Tipe 1)</div>
+              <div class="mt-1 font-mono text-sm">aAb → aXYb</div>
+              <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">A hanya boleh diganti jika diapit <span class="icode">a</span> di kiri dan <span class="icode">b</span> di kanan.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 1B. RELASI DENGAN HIERARKI CHOMSKY ---------- -->
+    <div class="mt-14">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">2</span>
+        <h3 class="h3">Relasi dengan Klasifikasi (Hierarki) Chomsky</h3>
+      </div>
+      <p class="mt-3 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
+        Noam Chomsky (1956) mengelompokkan grammar menjadi empat tipe berdasarkan batasan aturan produksinya. Semakin longgar aturannya, semakin besar kelas bahasanya, dan semakin kuat mesin yang dibutuhkan.
+      </p>
+      <div class="mt-4 overflow-x-auto text-center">$$\mathcal{L}_{\text{Regular}} \subsetneq \mathcal{L}_{\text{Context-Free}} \subsetneq \mathcal{L}_{\text{Context-Sensitive}} \subsetneq \mathcal{L}_{\text{Rec. Enumerable}}$$</div>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-5">
+        <!-- Diagram himpunan bersarang -->
+        <div class="card p-5 lg:col-span-2">
+          <div class="relative rounded-2xl border-2 border-slate-300 bg-slate-50 p-3 pt-9 dark:border-slate-600 dark:bg-slate-800/40">
+            <span class="absolute left-3 top-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">Tipe 0 · Recursively Enumerable <span class="font-normal">(Turing Machine)</span></span>
+            <div class="relative rounded-2xl border-2 border-violet-300 bg-violet-50/70 p-3 pt-9 dark:border-violet-500/50 dark:bg-violet-500/10">
+              <span class="absolute left-3 top-2.5 text-xs font-bold text-violet-700 dark:text-violet-300">Tipe 1 · Context-Sensitive <span class="font-normal">(LBA)</span></span>
+              <div class="relative rounded-2xl border-2 border-indigo-500 bg-indigo-50 p-3 pt-9 shadow-[0_0_0_4px_rgba(99,102,241,.15)] dark:bg-indigo-500/15">
+                <span class="absolute left-3 top-2.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">Tipe 2 · Context-Free <span class="font-normal">(PDA)</span></span>
+                <span class="absolute right-3 top-2.5 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">Topik kita</span>
+                <div class="relative rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 pt-9 dark:border-emerald-500/50 dark:bg-emerald-500/10">
+                  <span class="absolute left-3 top-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">Tipe 3 · Regular <span class="font-normal">(FA)</span></span>
+                  <p class="text-center font-mono text-xs text-slate-600 dark:text-slate-400">a*b*, identifier, nomor HP</p>
+                </div>
+                <p class="mt-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">aⁿbⁿ, kurung seimbang, palindrom</p>
+              </div>
+              <p class="mt-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">aⁿbⁿcⁿ, ww</p>
+            </div>
+            <p class="mt-2 text-center font-mono text-xs text-slate-600 dark:text-slate-400">semua bahasa yang dapat dikenali TM</p>
+          </div>
+        </div>
+
+        <!-- Tabel perbandingan -->
+        <div class="card overflow-hidden lg:col-span-3">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[560px] text-left text-sm">
+              <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <tr><th class="px-4 py-3">Tipe</th><th class="px-4 py-3">Bentuk aturan</th><th class="px-4 py-3">Mesin pengenal</th><th class="px-4 py-3">Contoh bahasa</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                <tr>
+                  <td class="px-4 py-3 font-semibold">0 · Unrestricted</td>
+                  <td class="px-4 py-3 font-mono text-xs">α → β <span class="block font-sans text-[11px] text-slate-500">α memuat ≥ 1 variabel</span></td>
+                  <td class="px-4 py-3">Turing Machine</td>
+                  <td class="px-4 py-3 font-mono text-xs">bahasa semi-decidable</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-semibold">1 · Context-Sensitive</td>
+                  <td class="px-4 py-3 font-mono text-xs">αAβ → αγβ <span class="block font-sans text-[11px] text-slate-500">|γ| ≥ 1 (tidak memendek)</span></td>
+                  <td class="px-4 py-3">Linear Bounded Automata</td>
+                  <td class="px-4 py-3 font-mono text-xs">aⁿbⁿcⁿ</td>
+                </tr>
+                <tr class="bg-indigo-50/70 dark:bg-indigo-500/10">
+                  <td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">2 · Context-Free</td>
+                  <td class="px-4 py-3 font-mono text-xs">A → γ <span class="block font-sans text-[11px] text-slate-500">ruas kiri tepat 1 variabel</span></td>
+                  <td class="px-4 py-3 font-semibold">Pushdown Automata</td>
+                  <td class="px-4 py-3 font-mono text-xs">aⁿbⁿ, wwᴿ</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-semibold">3 · Regular</td>
+                  <td class="px-4 py-3 font-mono text-xs">A → aB | a <span class="block font-sans text-[11px] text-slate-500">linear kanan/kiri</span></td>
+                  <td class="px-4 py-3">Finite Automata</td>
+                  <td class="px-4 py-3 font-mono text-xs">a*b*, (ab)*</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="border-t border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            Setiap tipe yang lebih tinggi nomornya adalah <b>himpunan bagian</b> dari tipe di atasnya: semua bahasa reguler pasti bebas konteks, tetapi tidak sebaliknya.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 1C. WHY ---------- -->
+    <div class="mt-14">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">3</span>
+        <h3 class="h3">Why — Mengapa kita membutuhkan CFL?</h3>
+      </div>
+      <div class="mt-5 grid gap-5 lg:grid-cols-3">
+        <div class="card p-6 lg:col-span-1">
+          <h4 class="font-bold text-slate-900 dark:text-white">Masalah: Finite Automata "pelupa"</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Finite Automata hanya punya <b>sejumlah state terbatas</b> sebagai memori. Untuk mengenali \(\{a^n b^n \mid n \ge 0\}\), mesin harus mengingat berapa banyak <span class="icode">a</span> yang sudah dibaca — padahal <i>n</i> bisa sebesar apa pun.
+          </p>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            Dengan <b>Pumping Lemma untuk bahasa reguler</b>, dapat dibuktikan bahwa aⁿbⁿ <b>bukan</b> bahasa reguler. Kita butuh kelas bahasa yang lebih kuat: CFL.
+          </p>
+          <div class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+            <b>Di dunia nyata</b>, struktur bersarang ada di mana-mana: <span class="icode">( ( ) )</span>, blok <span class="icode">{ }</span>, <span class="icode">if-else</span>, tag HTML, JSON, dan struktur kalimat.
+          </div>
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-3 lg:col-span-2">
+          <div class="card p-5">
+            <div class="text-3xl">🪆</div>
+            <h4 class="mt-3 font-bold text-slate-900 dark:text-white">Matryoshka</h4>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Boneka Rusia berisi boneka lain di dalamnya. Setiap "buka" harus punya pasangan "tutup" — persis aturan <span class="icode">S → aSb</span> yang membungkus S di tengah.</p>
+          </div>
+          <div class="card p-5">
+            <div class="text-3xl">🍽️</div>
+            <h4 class="mt-3 font-bold text-slate-900 dark:text-white">Tumpukan Piring</h4>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Piring terakhir yang ditaruh adalah yang pertama diambil (LIFO). Inilah <b>stack</b>: memori tambahan PDA untuk mencocokkan pasangan.</p>
+          </div>
+          <div class="card p-5">
+            <div class="text-3xl">🧮</div>
+            <h4 class="mt-3 font-bold text-slate-900 dark:text-white">Kurung Kalkulator</h4>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Ketika menulis <span class="icode">((2+3)*4)</span>, setiap <span class="icode">(</span> harus ditutup <span class="icode">)</span> dalam urutan terbalik. Kalkulator memeriksanya dengan logika bebas konteks.</p>
+          </div>
+          <div class="card p-5 sm:col-span-3">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div class="text-3xl">💡</div>
+              <p class="text-sm text-slate-600 dark:text-slate-400">
+                <b class="text-slate-900 dark:text-white">Intinya:</b> bahasa reguler cukup untuk pola "datar" (mis. format email), tetapi bahasa bebas konteks diperlukan untuk pola <b>bersarang dan berpasangan</b>. Karena itu, hampir semua sintaks bahasa pemrograman didefinisikan memakai CFG (notasi BNF/EBNF).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 1D. HOW ---------- -->
+    <div class="mt-14">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">4</span>
+        <h3 class="h3">How — Bagaimana CFG membangkitkan string?</h3>
+      </div>
+      <p class="mt-3 max-w-3xl text-sm text-slate-600 dark:text-slate-400">Proses ini disebut <b>derivasi</b>: mengganti variabel dengan ruas kanan aturan, langkah demi langkah, sampai yang tersisa hanya terminal.</p>
+      <div class="mt-5 grid gap-5 md:grid-cols-3">
+        <div class="card p-5">
+          <div class="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-300">LANGKAH 1</div>
+          <h4 class="mt-1 font-bold text-slate-900 dark:text-white">Mulai dari simbol awal</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Bentuk sentensial pertama selalu <span class="icode">S</span>.</p>
+        </div>
+        <div class="card p-5">
+          <div class="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-300">LANGKAH 2</div>
+          <h4 class="mt-1 font-bold text-slate-900 dark:text-white">Ganti satu variabel</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Pilih variabel (paling kiri = <i>leftmost derivation</i>, paling kanan = <i>rightmost</i>) lalu terapkan satu aturan produksi.</p>
+        </div>
+        <div class="card p-5">
+          <div class="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-300">LANGKAH 3</div>
+          <h4 class="mt-1 font-bold text-slate-900 dark:text-white">Berhenti di terminal</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Jika tidak ada lagi variabel, string yang dihasilkan adalah anggota \(L(G)\).</p>
+        </div>
+      </div>
+      <div class="mt-5 grid gap-5 md:grid-cols-2">
+        <div class="card p-6">
+          <h4 class="font-bold text-slate-900 dark:text-white">Contoh derivasi</h4>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Grammar \(S \to aSb \mid \varepsilon\), string <span class="icode">aabb</span>:</p>
+          <div class="mt-3 overflow-x-auto">$$S \Rightarrow aSb \Rightarrow aaSbb \Rightarrow aabb$$</div>
+        </div>
+        <div class="card p-6">
+          <h4 class="font-bold text-slate-900 dark:text-white">Parse tree &amp; ambiguitas</h4>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Derivasi dapat digambarkan sebagai <b>pohon urai (parse tree)</b>: akar = S, simpul dalam = variabel, daun = terminal. Jika satu string punya <b>lebih dari satu</b> parse tree, grammar tersebut <b>ambigu</b> — masalah serius bagi compiler karena makna program bisa berbeda.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 1E. MESIN LOGIC: PDA ---------- -->
+    <div class="mt-14">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">5</span>
+        <h3 class="h3">Mesin Logic — Pushdown Automata (PDA)</h3>
+      </div>
+      <div class="mt-5 grid gap-5 lg:grid-cols-2">
+        <div class="card p-6">
+          <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">WHAT</span>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
+            PDA adalah <b>Finite Automata + sebuah stack</b> (memori LIFO tak terbatas). Secara formal PDA adalah 7-tuple:
+          </p>
+          <div class="my-4 overflow-x-auto text-center">$$M = (Q,\ \Sigma,\ \Gamma,\ \delta,\ q_0,\ Z_0,\ F)$$</div>
+          <ul class="grid gap-x-4 gap-y-1.5 text-sm text-slate-600 sm:grid-cols-2 dark:text-slate-400">
+            <li><b class="font-mono">Q</b> — himpunan state</li>
+            <li><b class="font-mono">Σ</b> — alfabet input</li>
+            <li><b class="font-mono">Γ</b> — alfabet stack</li>
+            <li><b class="font-mono">δ</b> — fungsi transisi</li>
+            <li><b class="font-mono">q₀</b> — state awal</li>
+            <li><b class="font-mono">Z₀</b> — simbol dasar stack</li>
+            <li><b class="font-mono">F</b> — himpunan state akhir</li>
+          </ul>
+          <div class="mt-4 overflow-x-auto rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800/60">$$\delta : Q \times (\Sigma \cup \{\varepsilon\}) \times \Gamma \to \mathcal{P}(Q \times \Gamma^*)$$</div>
+        </div>
+
+        <div class="card p-6">
+          <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">HOW</span>
+          <ol class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-400">
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-100 font-mono text-xs font-bold dark:bg-slate-800">1</span><span>Baca satu simbol input (atau ε, tanpa membaca).</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-100 font-mono text-xs font-bold dark:bg-slate-800">2</span><span>Lihat simbol di <b>puncak stack</b> (top).</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-100 font-mono text-xs font-bold dark:bg-slate-800">3</span><span>Berdasarkan (state, input, top), lakukan <b>POP</b>, <b>PUSH</b>, atau biarkan stack — lalu pindah state.</span></li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-100 font-mono text-xs font-bold dark:bg-slate-800">4</span><span>String <b>diterima</b> jika input habis dan mesin berada di state akhir (<i>acceptance by final state</i>) — atau stack kosong (<i>by empty stack</i>).</span></li>
+          </ol>
+          <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
+            Notasi transisi pada diagram: <span class="icode">a, X / YX</span> berarti "baca <b>a</b>, jika top = <b>X</b>, ganti X dengan <b>YX</b>" (yaitu PUSH Y).
+          </p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-5 sm:flex-row sm:items-center dark:border-indigo-500/30 dark:bg-indigo-500/10">
+        <span class="text-2xl">⚖️</span>
+        <p class="text-sm text-indigo-900 dark:text-indigo-100">
+          <b>Teorema ekuivalensi:</b> sebuah bahasa adalah bebas konteks <b>jika dan hanya jika</b> ada PDA (nondeterministik) yang mengenalinya. Catatan: PDA deterministik (DPDA) lebih lemah — misalnya palindrom genap \(ww^R\) membutuhkan nondeterminisme.
+        </p>
+      </div>
+    </div>
+
+    <!-- ---------- 1F. EXAMPLE ---------- -->
+    <div class="mt-14">
+      <div class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-mono text-sm font-bold text-white">6</span>
+        <h3 class="h3">Example — Contoh-contoh CFL</h3>
+      </div>
+      <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sama banyak</div>
+          <div class="mt-2 font-mono text-lg font-bold text-slate-900 dark:text-white">{ aⁿbⁿ }</div>
+          <div class="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-sm dark:bg-slate-800/60">S → aSb | ε</div>
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">ab, aabb, aaabbb, …</p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kurung seimbang</div>
+          <div class="mt-2 font-mono text-lg font-bold text-slate-900 dark:text-white">Dyck</div>
+          <div class="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-sm dark:bg-slate-800/60">S → (S) | SS | ε</div>
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">(), (()), ()(()), …</p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Palindrom</div>
+          <div class="mt-2 font-mono text-lg font-bold text-slate-900 dark:text-white">{ w = wᴿ }</div>
+          <div class="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-sm dark:bg-slate-800/60">S → aSa | bSb | a | b | ε</div>
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">aba, abba, baab, …</p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ekspresi aritmetika</div>
+          <div class="mt-2 font-mono text-lg font-bold text-slate-900 dark:text-white">E</div>
+          <div class="mt-3 rounded-lg bg-slate-50 p-3 font-mono text-sm dark:bg-slate-800/60">E → E+T | T<br>T → T*F | F<br>F → (E) | id</div>
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">id+id*id, (id+id)*id</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     BAGIAN 2 — SIMULASI INTERAKTIF
+     ================================================================ -->
+<section id="simulasi" class="border-y border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900/40">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    <span class="eyebrow">Bagian 2 · Simulasi Interaktif</span>
+    <h2 class="h2">Lihat PDA dan Derivasi Bekerja</h2>
+    <p class="lead">Masukkan string, lalu jalankan mesin langkah demi langkah. Perhatikan head pada pita input, isi stack, transisi yang menyala, dan log yang menjelaskan setiap keputusan.</p>
+
+    <div data-tabs class="mt-10">
+      <div role="tablist" class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        <button type="button" role="tab" class="tab-btn" data-tab-target="sim-pda" aria-selected="true">Pushdown Automata</button>
+        <button type="button" role="tab" class="tab-btn" data-tab-target="sim-derivasi" aria-selected="false">Derivasi &amp; Parse Tree</button>
+      </div>
+
+      <!-- ====== TAB 1: SIMULATOR PDA ====== -->
+      <div data-tab-panel="sim-pda" class="mt-6">
+        <div class="grid gap-6 lg:grid-cols-12">
+          <!-- Panel kontrol -->
+          <aside class="space-y-5 lg:col-span-4">
+            <div class="card p-5">
+              <label for="pdaMachine" class="label">Bahasa / Mesin</label>
+              <select id="pdaMachine" class="field">
+                <option value="anbn">L₁ = { aⁿbⁿ | n ≥ 0 }</option>
+                <option value="parens">L₂ = kurung seimbang</option>
+                <option value="palin">L₃ = { w c wᴿ | w ∈ {a,b}* }</option>
+              </select>
+              <div id="pdaInfo" class="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-400"></div>
+
+              <label for="pdaInput" class="label mt-5">String input</label>
+              <input id="pdaInput" type="text" maxlength="16" autocomplete="off" spellcheck="false" class="field font-mono text-base tracking-widest" placeholder="mis. aaabbb" />
+              <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Maks. 16 karakter. Kosongkan untuk menguji string ε.</p>
+              <div id="pdaPresets" class="mt-3 flex flex-wrap gap-2"></div>
+
+              <div class="mt-5 grid grid-cols-3 gap-2">
+                <button id="pdaPlay" type="button" class="btn btn-primary px-2">▶ Play</button>
+                <button id="pdaStep" type="button" class="btn btn-ghost px-2">Next Step</button>
+                <button id="pdaReset" type="button" class="btn btn-ghost px-2">Reset</button>
+              </div>
+
+              <div class="mt-5">
+                <div class="flex items-center justify-between">
+                  <label for="pdaSpeed" class="label mb-0">Kecepatan</label>
+                  <span id="pdaSpeedLabel" class="font-mono text-xs text-indigo-600 dark:text-indigo-300">Normal</span>
+                </div>
+                <input id="pdaSpeed" type="range" min="1" max="5" value="3" class="mt-2 w-full accent-indigo-600" />
+              </div>
+            </div>
+
+            <!-- Panel status -->
+            <div class="card p-5">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900 dark:text-white">Status Mesin</h4>
+                <span id="pdaBadge" class="rounded-full px-2.5 py-1 text-xs font-bold"></span>
+              </div>
+              <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">State saat ini</dt><dd id="pdaState" class="font-mono text-lg font-bold text-indigo-600 dark:text-indigo-300">q0</dd></div>
+                <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">Langkah</dt><dd id="pdaSteps" class="font-mono text-lg font-bold">0</dd></div>
+                <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">Sisa input</dt><dd id="pdaRemain" class="break-all font-mono font-bold">-</dd></div>
+                <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">Top stack</dt><dd id="pdaTop" class="font-mono font-bold">Z₀</dd></div>
+              </dl>
+              <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Konfigurasi (ID): <span id="pdaID" class="font-mono text-slate-700 dark:text-slate-300"></span></p>
+            </div>
+          </aside>
+
+          <!-- Visualisasi -->
+          <div class="space-y-5 lg:col-span-8">
+            <div class="card p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-bold text-slate-900 dark:text-white">Diagram Transisi</h4>
+                <div class="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
+                  <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-indigo-500"></span>state aktif</span>
+                  <span class="flex items-center gap-1.5"><span class="h-0.5 w-5 bg-emerald-500"></span>transisi terakhir</span>
+                  <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full border-2 border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-800"></span>state akhir</span>
+                </div>
+              </div>
+              <svg id="pdaDiagram" viewBox="0 0 660 260" class="mt-3 h-auto w-full" role="img" aria-label="Diagram transisi PDA"></svg>
+            </div>
+
+            <div class="grid gap-5 md:grid-cols-3">
+              <div class="card p-4 sm:p-5 md:col-span-2">
+                <h4 class="font-bold text-slate-900 dark:text-white">Pita Input</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">▼ = posisi head. Sel pudar = sudah dibaca. ⊔ = akhir input.</p>
+                <div id="pdaTape" class="mt-3 flex flex-wrap gap-x-1.5 gap-y-8 pt-6"></div>
+              </div>
+              <div class="card p-4 sm:p-5">
+                <h4 class="font-bold text-slate-900 dark:text-white">Stack</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">LIFO — puncak di atas.</p>
+                <div id="pdaStack" class="mt-3 flex min-h-[200px] flex-col justify-end gap-1.5 rounded-b-2xl border-x-2 border-b-2 border-slate-300 p-2 dark:border-slate-600"></div>
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900 dark:text-white">Log Langkah demi Langkah</h4>
+                <span class="text-xs text-slate-500 dark:text-slate-400">diperbarui real-time</span>
+              </div>
+              <ol id="pdaLog" class="log-scroll mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 text-sm"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====== TAB 2: DERIVASI & PARSE TREE ====== -->
+      <div data-tab-panel="sim-derivasi" class="mt-6 hidden">
+        <div class="grid gap-6 lg:grid-cols-12">
+          <aside class="lg:col-span-4">
+            <div class="card p-5">
+              <span class="label">Grammar</span>
+              <div class="rounded-xl bg-slate-900 p-4 font-mono text-sm text-slate-100 dark:bg-black/40">
+                <span class="text-indigo-300">S</span> → a<span class="text-indigo-300">S</span>b <span class="text-slate-500">| ε</span>
+              </div>
+
+              <div class="mt-5 flex items-center justify-between">
+                <label for="derN" class="label mb-0">Nilai n</label>
+                <span id="derNLabel" class="font-mono text-sm font-bold text-indigo-600 dark:text-indigo-300">n = 3</span>
+              </div>
+              <input id="derN" type="range" min="0" max="5" value="3" class="mt-2 w-full accent-indigo-600" />
+              <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Target string: <span id="derTarget" class="icode">aaabbb</span></p>
+
+              <div class="mt-5 grid grid-cols-2 gap-2">
+                <button id="derPrev" type="button" class="btn btn-ghost">◀ Prev</button>
+                <button id="derNext" type="button" class="btn btn-ghost">Next ▶</button>
+                <button id="derPlay" type="button" class="btn btn-primary">▶ Play</button>
+                <button id="derReset" type="button" class="btn btn-ghost">Reset</button>
+              </div>
+              <div class="mt-5">
+                <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400"><span>Progres</span><span id="derProgress">0 / 4</span></div>
+                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div id="derBar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div></div>
+              </div>
+              <div id="derExplain" class="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-100"></div>
+            </div>
+          </aside>
+
+          <div class="grid gap-5 md:grid-cols-2 lg:col-span-8">
+            <div class="card p-5">
+              <h4 class="font-bold text-slate-900 dark:text-white">Langkah Derivasi</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Variabel yang akan diganti diberi warna kuning.</p>
+              <ol id="derSteps" class="mt-4 space-y-2"></ol>
+            </div>
+            <div class="card p-5">
+              <h4 class="font-bold text-slate-900 dark:text-white">Parse Tree</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Ungu = variabel, hijau = terminal.</p>
+              <svg id="derTree" viewBox="0 0 360 420" class="mx-auto mt-2 h-auto w-full max-w-sm" role="img" aria-label="Parse tree derivasi"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     BAGIAN 3 — STUDI KASUS
+     ================================================================ -->
+<section id="studi-kasus" class="py-20">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    <span class="eyebrow">Bagian 3 · Studi Kasus</span>
+    <h2 class="h2">Menguraikan Ekspresi <span class="font-mono text-indigo-600 dark:text-indigo-400">id + id * id</span></h2>
+    <p class="lead">Bagaimana compiler tahu bahwa perkalian dikerjakan lebih dulu daripada penjumlahan? Jawabannya ada pada desain grammar bebas konteksnya.</p>
+
+    <div data-tabs class="mt-10">
+      <div role="tablist" class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        <button type="button" role="tab" class="tab-btn" data-tab-target="kasus-input" aria-selected="true">① Input</button>
+        <button type="button" role="tab" class="tab-btn" data-tab-target="kasus-proses" aria-selected="false">② Proses</button>
+        <button type="button" role="tab" class="tab-btn" data-tab-target="kasus-output" aria-selected="false">③ Output &amp; Analisis</button>
+      </div>
+
+      <!-- Tab Input -->
+      <div data-tab-panel="kasus-input" class="mt-6">
+        <div class="grid gap-5 md:grid-cols-2">
+          <div class="card p-6">
+            <h4 class="font-bold text-slate-900 dark:text-white">Soal</h4>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Diberikan grammar \(G_{expr}\) berikut. Tunjukkan <b>derivasi paling kiri</b> (leftmost derivation) dan <b>parse tree</b> untuk string <span class="icode">id + id * id</span>, lalu jelaskan mengapa hasilnya sesuai urutan operasi matematika.</p>
+            <div class="mt-4 rounded-xl bg-slate-900 p-4 font-mono text-sm leading-7 text-slate-100 dark:bg-black/40">
+              <div><span class="text-indigo-300">E</span> → <span class="text-indigo-300">E</span> + <span class="text-indigo-300">T</span> | <span class="text-indigo-300">T</span></div>
+              <div><span class="text-indigo-300">T</span> → <span class="text-indigo-300">T</span> * <span class="text-indigo-300">F</span> | <span class="text-indigo-300">F</span></div>
+              <div><span class="text-indigo-300">F</span> → ( <span class="text-indigo-300">E</span> ) | id</div>
+            </div>
+          </div>
+          <div class="card p-6">
+            <h4 class="font-bold text-slate-900 dark:text-white">Identifikasi komponen</h4>
+            <ul class="mt-3 space-y-3 text-sm text-slate-600 dark:text-slate-400">
+              <li><b>Variabel (V):</b> <span class="icode">{E, T, F}</span> — Expression, Term, Factor</li>
+              <li><b>Terminal (Σ):</b> <span class="icode">{id, +, *, (, )}</span></li>
+              <li><b>Simbol awal:</b> <span class="icode">E</span></li>
+              <li><b>Ide desain:</b> setiap tingkat presedensi punya variabelnya sendiri. <span class="icode">+</span> berada di level E (dangkal), <span class="icode">*</span> di level T (lebih dalam). Yang lebih dalam di pohon akan dievaluasi lebih dulu.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Proses -->
+      <div data-tab-panel="kasus-proses" class="mt-6 hidden">
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[560px] text-left text-sm">
+              <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                <tr><th class="px-4 py-3">#</th><th class="px-4 py-3">Bentuk sentensial</th><th class="px-4 py-3">Aturan yang diterapkan</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 font-mono dark:divide-slate-800">
+                <tr><td class="px-4 py-2.5 text-slate-400">0</td><td class="px-4 py-2.5"><mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">E</mark></td><td class="px-4 py-2.5 text-slate-500">simbol awal</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">1</td><td class="px-4 py-2.5">⇒ <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">E</mark> + T</td><td class="px-4 py-2.5">E → E + T</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">2</td><td class="px-4 py-2.5">⇒ <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">T</mark> + T</td><td class="px-4 py-2.5">E → T</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">3</td><td class="px-4 py-2.5">⇒ <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">F</mark> + T</td><td class="px-4 py-2.5">T → F</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">4</td><td class="px-4 py-2.5">⇒ id + <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">T</mark></td><td class="px-4 py-2.5">F → id</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">5</td><td class="px-4 py-2.5">⇒ id + <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">T</mark> * F</td><td class="px-4 py-2.5">T → T * F</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">6</td><td class="px-4 py-2.5">⇒ id + <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">F</mark> * F</td><td class="px-4 py-2.5">T → F</td></tr>
+                <tr><td class="px-4 py-2.5 text-slate-400">7</td><td class="px-4 py-2.5">⇒ id + id * <mark class="rounded bg-amber-100 px-1 dark:bg-amber-500/20 dark:text-amber-200">F</mark></td><td class="px-4 py-2.5">F → id</td></tr>
+                <tr class="bg-emerald-50 dark:bg-emerald-500/10"><td class="px-4 py-2.5 text-slate-400">8</td><td class="px-4 py-2.5 font-bold text-emerald-700 dark:text-emerald-300">⇒ id + id * id ✓</td><td class="px-4 py-2.5">F → id</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mt-5 grid gap-5 md:grid-cols-2">
+          <div class="card p-5 text-sm text-slate-600 dark:text-slate-400">
+            <b class="text-slate-900 dark:text-white">Kunci langkah 1:</b> kita memilih <span class="icode">E → E + T</span> (bukan <span class="icode">E → T</span>) karena operator dengan presedensi terendah, <span class="icode">+</span>, harus muncul paling dekat dengan akar pohon.
+          </div>
+          <div class="card p-5 text-sm text-slate-600 dark:text-slate-400">
+            <b class="text-slate-900 dark:text-white">Dari sudut pandang PDA:</b> parser (mis. LL/LR) mensimulasikan derivasi ini memakai stack — variabel yang belum diproses disimpan di stack lalu diganti satu per satu, persis seperti simulator di Bagian 2.
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Output -->
+      <div data-tab-panel="kasus-output" class="mt-6 hidden">
+        <div class="grid gap-5 lg:grid-cols-2">
+          <div class="card p-5">
+            <h4 class="font-bold text-slate-900 dark:text-white">Parse tree hasil derivasi</h4>
+            <svg id="caseTree" viewBox="0 0 640 310" class="mt-3 h-auto w-full" role="img" aria-label="Parse tree id + id * id"></svg>
+          </div>
+          <div class="card p-6">
+            <h4 class="font-bold text-slate-900 dark:text-white">Analisis</h4>
+            <ul class="mt-3 space-y-3 text-sm text-slate-600 dark:text-slate-400">
+              <li class="flex gap-2"><span class="text-emerald-500">✓</span><span>Sub-pohon <span class="icode">T → T * F</span> berada <b>lebih dalam</b> daripada <span class="icode">+</span>, sehingga <span class="icode">id * id</span> dihitung terlebih dahulu.</span></li>
+              <li class="flex gap-2"><span class="text-emerald-500">✓</span><span>Contoh: jika id bernilai 2, 3, 4 → \(2 + (3 \times 4) = 14\), <b>bukan</b> \((2+3)\times 4 = 20\).</span></li>
+              <li class="flex gap-2"><span class="text-emerald-500">✓</span><span>Grammar ini <b>tidak ambigu</b>: setiap string hanya punya satu parse tree. Bandingkan dengan <span class="icode">E → E+E | E*E | id</span> yang ambigu (dua pohon untuk string yang sama).</span></li>
+              <li class="flex gap-2"><span class="text-emerald-500">✓</span><span>Aturan rekursif-kiri (<span class="icode">E → E + T</span>) membuat operator <b>asosiatif kiri</b>: <span class="icode">a - b - c</span> = <span class="icode">(a - b) - c</span>.</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Code block -->
+        <div class="mt-5 overflow-hidden rounded-xl border border-slate-800 bg-slate-900 shadow-sm">
+          <div class="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
+            <div class="flex items-center gap-2">
+              <span class="h-3 w-3 rounded-full bg-rose-400"></span><span class="h-3 w-3 rounded-full bg-amber-400"></span><span class="h-3 w-3 rounded-full bg-emerald-400"></span>
+              <span class="ml-2 font-mono text-xs text-slate-400">parser_ekspresi.py</span>
+            </div>
+            <button type="button" data-copy="code-parser" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700">📋 Copy Code</button>
+          </div>
+<pre class="overflow-x-auto p-5 text-[13px] leading-6 text-slate-200"><code id="code-parser"># Parser recursive-descent untuk grammar ekspresi aritmetika.
+# Rekursi kiri dihilangkan agar bisa diparse top-down:
+#   E  -&gt; T ( '+' T )*
+#   T  -&gt; F ( '*' F )*
+#   F  -&gt; '(' E ')' | id
+import re
+
+def tokenize(teks):
+    tokens = re.findall(r"[A-Za-z_]\w*|\d+|[+*()]", teks)
+    return tokens + ["$"]          # "$" = penanda akhir input
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.i = 0
+
+    def lihat(self):
+        return self.tokens[self.i]
+
+    def cocok(self, harapan):
+        tok = self.lihat()
+        if harapan == "id" and (tok[0].isalpha() or tok[0] == "_" or tok.isdigit()):
+            self.i += 1
+            return ("id", tok)
+        if tok == harapan:
+            self.i += 1
+            return tok
+        raise SyntaxError(f"Diharapkan {harapan}, ditemukan {tok}")
+
+    def E(self):                    # E -&gt; T ( '+' T )*
+        kiri = self.T()
+        while self.lihat() == "+":
+            self.cocok("+")
+            kiri = ("+", kiri, self.T())
+        return kiri
+
+    def T(self):                    # T -&gt; F ( '*' F )*
+        kiri = self.F()
+        while self.lihat() == "*":
+            self.cocok("*")
+            kiri = ("*", kiri, self.F())
+        return kiri
+
+    def F(self):                    # F -&gt; ( E ) | id
+        if self.lihat() == "(":
+            self.cocok("(")
+            hasil = self.E()
+            self.cocok(")")
+            return hasil
+        return self.cocok("id")
+
+def parse(teks):
+    p = Parser(tokenize(teks))
+    pohon = p.E()
+    p.cocok("$")                    # pastikan seluruh input habis
+    return pohon
+
+print(parse("id + id * id"))
+# ('+', ('id', 'id'), ('*', ('id', 'id'), ('id', 'id')))</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accordion: studi kasus kedua -->
+    <div class="mt-14">
+      <h3 class="h3">Studi Kasus 2: Apakah { aⁿbⁿcⁿ } bahasa bebas konteks?</h3>
+      <p class="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-400">Kasus ini menunjukkan <b>batas kemampuan</b> CFL dan menjadi jembatan menuju Context-Sensitive Grammar (Tipe 1).</p>
+      <div class="mt-5 space-y-3">
+        <details class="card group p-0" open>
+          <summary class="flex items-center justify-between gap-4 p-5">
+            <span class="font-semibold text-slate-900 dark:text-white"><span class="mr-2 font-mono text-indigo-600 dark:text-indigo-300">Input</span> Pernyataan masalah</span>
+            <span class="acc-icon text-xl text-slate-400 transition-transform">+</span>
+          </summary>
+          <div class="border-t border-slate-200 px-5 pb-5 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            Diberikan \(L = \{a^n b^n c^n \mid n \ge 1\}\), contoh anggotanya <span class="icode">abc</span>, <span class="icode">aabbcc</span>. Kita ingin tahu apakah ada CFG / PDA yang mengenali L.
+          </div>
+        </details>
+        <details class="card group p-0">
+          <summary class="flex items-center justify-between gap-4 p-5">
+            <span class="font-semibold text-slate-900 dark:text-white"><span class="mr-2 font-mono text-indigo-600 dark:text-indigo-300">Proses</span> Intuisi dengan stack &amp; Pumping Lemma CFL</span>
+            <span class="acc-icon text-xl text-slate-400 transition-transform">+</span>
+          </summary>
+          <div class="space-y-3 border-t border-slate-200 px-5 pb-5 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            <p><b>Intuisi stack:</b> PDA dapat PUSH setiap <span class="icode">a</span> lalu POP setiap <span class="icode">b</span> untuk memastikan jumlah a = b. Namun setelah itu stack sudah <b>kosong</b> — tidak ada lagi informasi untuk mengecek jumlah <span class="icode">c</span>.</p>
+            <p><b>Bukti formal (sketsa):</b> menurut Pumping Lemma untuk CFL, setiap string panjang \(s = uvxyz\) dengan \(|vxy| \le p\) dan \(|vy| \ge 1\) harus tetap di L saat \(uv^ixy^iz\). Ambil \(s = a^p b^p c^p\). Karena \(|vxy| \le p\), bagian vxy paling banyak menyentuh dua jenis huruf, sehingga memompanya merusak keseimbangan ketiga huruf → kontradiksi.</p>
+          </div>
+        </details>
+        <details class="card group p-0">
+          <summary class="flex items-center justify-between gap-4 p-5">
+            <span class="font-semibold text-slate-900 dark:text-white"><span class="mr-2 font-mono text-indigo-600 dark:text-indigo-300">Output</span> Kesimpulan</span>
+            <span class="acc-icon text-xl text-slate-400 transition-transform">+</span>
+          </summary>
+          <div class="border-t border-slate-200 px-5 pb-5 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            \(a^n b^n c^n\) <b>bukan</b> CFL. Bahasa ini termasuk <b>Context-Sensitive Language (Tipe 1)</b> yang dikenali oleh <b>Linear Bounded Automata</b> — Turing Machine yang pitanya dibatasi sepanjang input. Inilah alasan hierarki Chomsky memiliki tingkat di atas CFL.
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     BAGIAN 4 — KUIS
+     ================================================================ -->
+<section id="kuis" class="border-t border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900/40">
+  <div class="mx-auto max-w-3xl px-4 sm:px-6">
+    <span class="eyebrow">Bagian 4 · Kuis Evaluasi Mandiri</span>
+    <h2 class="h2">Uji Pemahamanmu</h2>
+    <p class="lead">Pilih satu jawaban untuk setiap soal. Umpan balik dan penjelasan langsung muncul.</p>
+
+    <div class="sticky top-20 z-10 mt-8 card flex items-center gap-4 p-4">
+      <span class="text-sm font-semibold text-slate-700 dark:text-slate-300">Skor</span>
+      <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div id="quizBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:0%"></div></div>
+      <span id="quizScore" class="font-mono text-sm font-bold">0 / 0</span>
+    </div>
+
+    <div id="quizList" class="mt-6 space-y-5"></div>
+
+    <div id="quizResult" class="mt-8 hidden card p-6 text-center">
+      <div id="quizResultEmoji" class="text-4xl"></div>
+      <h3 id="quizResultTitle" class="mt-2 text-xl font-bold text-slate-900 dark:text-white"></h3>
+      <p id="quizResultText" class="mt-2 text-sm text-slate-600 dark:text-slate-400"></p>
+      <button id="quizRetry" type="button" class="btn btn-primary mt-5">↻ Ulangi Kuis</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ================================================================
+     FOOTER & REFERENSI
+     ================================================================ -->
+<footer id="referensi" class="border-t border-slate-200 py-16 dark:border-slate-800">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-3">
+    <div class="lg:col-span-2">
+      <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white">Daftar Pustaka</h2>
+      <ol class="mt-5 list-decimal space-y-3 pl-5 text-sm text-slate-600 dark:text-slate-400">
+        <li>Hopcroft, J. E., Motwani, R., &amp; Ullman, J. D. (2006). <i>Introduction to Automata Theory, Languages, and Computation</i> (3rd ed.). Pearson Addison-Wesley.</li>
+        <li>Sipser, M. (2013). <i>Introduction to the Theory of Computation</i> (3rd ed.). Cengage Learning.</li>
+        <li>Linz, P. (2017). <i>An Introduction to Formal Languages and Automata</i> (6th ed.). Jones &amp; Bartlett Learning.</li>
+        <li>Chomsky, N. (1956). Three models for the description of language. <i>IRE Transactions on Information Theory, 2</i>(3), 113–124.</li>
+        <li>Chomsky, N. (1959). On certain formal properties of grammars. <i>Information and Control, 2</i>(2), 137–167.</li>
+        <li>Aho, A. V., Lam, M. S., Sethi, R., &amp; Ullman, J. D. (2006). <i>Compilers: Principles, Techniques, and Tools</i> (2nd ed.). Pearson.</li>
+      </ol>
+    </div>
+    <div class="card p-6">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Disusun oleh</div>
+      <div class="mt-2 text-lg font-bold text-slate-900 dark:text-white">Samuel Anugerah Agung</div>
+      <dl class="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-400">
+        <div class="flex gap-2"><dt class="w-16 shrink-0 text-slate-500">NIM</dt><dd class="font-mono">D121251016</dd></div>
+        <div class="flex gap-2"><dt class="w-16 shrink-0 text-slate-500">Prodi</dt><dd>Teknik Informatika</dd></div>
+        <div class="flex gap-2"><dt class="w-16 shrink-0 text-slate-500">Kampus</dt><dd>Universitas Hasanuddin</dd></div>
+      </dl>
+      <div class="mt-4 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800">Tugas Mata Kuliah Teori Bahasa dan Otomata · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<!-- ================================================================
+     JAVASCRIPT
+     ================================================================ -->
+<script>
+'use strict';
+
+/* ---------- 1. Utilitas umum ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag, attrs = {}, text) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  return el;
+}
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- 2. Tema gelap / terang ---------- */
+function initTheme() {
+  $('#themeToggle').addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('tbo-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+}
+
+/* ---------- 3. Navigasi: menu mobile + penanda bagian aktif ---------- */
+function initNav() {
+  const menu = $('#mobileMenu');
+  const toggle = $('#menuToggle');
+  toggle.addEventListener('click', () => {
+    const open = !menu.classList.toggle('hidden');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  $$('#mobileMenu a').forEach(a => a.addEventListener('click', () => menu.classList.add('hidden')));
+
+  const links = $$('.nav-link');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const id = '#' + entry.target.id;
+      links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === id));
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  $$('section[id], footer[id]').forEach(s => observer.observe(s));
+}
+
+/* ---------- 4. Tabs generik ---------- */
+function initTabs() {
+  $$('[data-tabs]').forEach(root => {
+    const buttons = $$(':scope > [role="tablist"] [data-tab-target]', root);
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+      buttons.forEach(b => {
+        const on = b === btn;
+        b.setAttribute('aria-selected', String(on));
+        const panel = root.querySelector(`[data-tab-panel="${b.dataset.tabTarget}"]`);
+        if (panel) panel.classList.toggle('hidden', !on);
+      });
+    }));
+  });
+}
+
+/* ---------- 5. Tombol Copy Code ---------- */
+function initCopy() {
+  $$('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    const code = document.getElementById(btn.dataset.copy).textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = code; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      ta.remove();
+    }
+    const original = btn.innerHTML;
+    btn.textContent = ok ? '✓ Tersalin!' : 'Gagal menyalin';
+    setTimeout(() => { btn.innerHTML = original; }, 1600);
+  }));
+}
+
+/* ---------- 6. Render rumus KaTeX ---------- */
+function renderMath(root = document.body) {
+  if (typeof window.renderMathInElement !== 'function') return;
+  window.renderMathInElement(root, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\(', right: '\\)', display: false }
+    ],
+    throwOnError: false
+  });
+}
+
+/* =========================================================
+   7. SIMULATOR PUSHDOWN AUTOMATA
+   ========================================================= */
+
+/* Definisi mesin. Setiap transisi:
+   from, read ('' = ε), pop (simbol top yang disyaratkan),
+   push (array simbol pengganti, indeks 0 = top baru), to, edge (id panah di diagram). */
+function buildPalindromeTransitions() {
+  const t = [];
+  const tops = ['Z', 'a', 'b'];
+  ['a', 'b'].forEach(x => tops.forEach(top => t.push({ from: 'q0', read: x, pop: top, push: [x, top], to: 'q0', edge: 'e0' })));
+  tops.forEach(top => t.push({ from: 'q0', read: 'c', pop: top, push: [top], to: 'q1', edge: 'e1' }));
+  ['a', 'b'].forEach(x => t.push({ from: 'q1', read: x, pop: x, push: [], to: 'q1', edge: 'e2' }));
+  t.push({ from: 'q1', read: '', pop: 'Z', push: ['Z'], to: 'q2', edge: 'e3' });
+  return t;
+}
+
+const PDA_MACHINES = {
+  anbn: {
+    grammar: 'S → aSb | ε',
+    desc: 'Setiap <b>a</b> di-PUSH sebagai A, lalu setiap <b>b</b> mem-POP satu A. Diterima jika stack kembali ke Z₀ tepat saat input habis.',
+    alphabet: ['a', 'b'],
+    start: 'q0', accept: ['q2'],
+    states: [{ id: 'q0', x: 110, y: 140 }, { id: 'q1', x: 330, y: 140 }, { id: 'q2', x: 550, y: 140 }],
+    edges: [
+      { id: 'e0', from: 'q0', to: 'q0', label: ['a, Z₀ / AZ₀', 'a, A / AA'] },
+      { id: 'e1', from: 'q0', to: 'q1', label: ['b, A / ε'] },
+      { id: 'e2', from: 'q1', to: 'q1', label: ['b, A / ε'] },
+      { id: 'e3', from: 'q1', to: 'q2', label: ['ε, Z₀ / Z₀'] },
+      { id: 'e4', from: 'q0', to: 'q2', label: ['ε, Z₀ / Z₀  (untuk n = 0)'], curve: 55 }
+    ],
+    transitions: [
+      { from: 'q0', read: 'a', pop: 'Z', push: ['A', 'Z'], to: 'q0', edge: 'e0' },
+      { from: 'q0', read: 'a', pop: 'A', push: ['A', 'A'], to: 'q0', edge: 'e0' },
+      { from: 'q0', read: 'b', pop: 'A', push: [], to: 'q1', edge: 'e1' },
+      { from: 'q1', read: 'b', pop: 'A', push: [], to: 'q1', edge: 'e2' },
+      { from: 'q1', read: '', pop: 'Z', push: ['Z'], to: 'q2', edge: 'e3' },
+      { from: 'q0', read: '', pop: 'Z', push: ['Z'], to: 'q2', edge: 'e4' }
+    ],
+    presets: ['aaabbb', 'ab', '', 'aabbb', 'abab', 'ba']
+  },
+  parens: {
+    grammar: 'S → (S) | SS | ε',
+    desc: 'Setiap <b>(</b> di-PUSH. Setiap <b>)</b> mem-POP satu <b>(</b>. Jika muncul <b>)</b> saat top = Z₀, berarti kurung tutup berlebih.',
+    alphabet: ['(', ')'],
+    start: 'q0', accept: ['q1'],
+    states: [{ id: 'q0', x: 200, y: 150 }, { id: 'q1', x: 470, y: 150 }],
+    edges: [
+      { id: 'e0', from: 'q0', to: 'q0', label: ['(, Z₀ / (Z₀', '(, ( / ((', '), ( / ε'] },
+      { id: 'e1', from: 'q0', to: 'q1', label: ['ε, Z₀ / Z₀'] }
+    ],
+    transitions: [
+      { from: 'q0', read: '(', pop: 'Z', push: ['(', 'Z'], to: 'q0', edge: 'e0' },
+      { from: 'q0', read: '(', pop: '(', push: ['(', '('], to: 'q0', edge: 'e0' },
+      { from: 'q0', read: ')', pop: '(', push: [], to: 'q0', edge: 'e0' },
+      { from: 'q0', read: '', pop: 'Z', push: ['Z'], to: 'q1', edge: 'e1' }
+    ],
+    presets: ['(()())', '((()))', '()()', '(()', '())(', '']
+  },
+  palin: {
+    grammar: 'S → aSa | bSb | c',
+    desc: 'Bagian <b>w</b> di-PUSH, simbol <b>c</b> menandai titik tengah, lalu bagian <b>wᴿ</b> dicocokkan dengan POP. (X = simbol top apa pun)',
+    alphabet: ['a', 'b', 'c'],
+    start: 'q0', accept: ['q2'],
+    states: [{ id: 'q0', x: 110, y: 140 }, { id: 'q1', x: 330, y: 140 }, { id: 'q2', x: 550, y: 140 }],
+    edges: [
+      { id: 'e0', from: 'q0', to: 'q0', label: ['a, X / aX', 'b, X / bX'] },
+      { id: 'e1', from: 'q0', to: 'q1', label: ['c, X / X'] },
+      { id: 'e2', from: 'q1', to: 'q1', label: ['a, a / ε', 'b, b / ε'] },
+      { id: 'e3', from: 'q1', to: 'q2', label: ['ε, Z₀ / Z₀'] }
+    ],
+    transitions: buildPalindromeTransitions(),
+    presets: ['abcba', 'abbcbba', 'c', 'abcab', 'abba', 'aacaa']
+  }
+};
+
+const PDA_SPEEDS = [
+  { label: 'Sangat lambat', ms: 1500 }, { label: 'Lambat', ms: 1000 }, { label: 'Normal', ms: 650 },
+  { label: 'Cepat', ms: 400 }, { label: 'Sangat cepat', ms: 200 }
+];
+
+/* State simulasi */
+const pda = { m: null, input: '', pos: 0, state: 'q0', stack: ['Z'], status: 'ready', steps: 0, timer: null, lastEdge: null, newCount: 0 };
+
+const sym = s => (s === 'Z' ? 'Z₀' : s);
+const stackStr = st => st.map(sym).join('');
+const idString = () => `(${pda.state}, ${pda.input.slice(pda.pos) || 'ε'}, ${stackStr(pda.stack) || 'ε'})`;
+
+function describeAction(t, top) {
+  if (t.push.length === 0) return `POP <b>${sym(top)}</b>`;
+  if (t.push.length === 1 && t.push[0] === top) return 'stack tidak berubah';
+  if (t.push[t.push.length - 1] === top) return `PUSH <b>${t.push.slice(0, -1).map(sym).join('')}</b>`;
+  return `ganti ${sym(top)} dengan ${t.push.map(sym).join('')}`;
+}
+
+/* Menambahkan entri ke log */
+function pdaLog(html, type = 'step') {
+  const styles = {
+    info: 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50',
+    step: 'border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/30 dark:bg-indigo-500/10',
+    ok: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200',
+    err: 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200',
+    warn: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
+  };
+  const li = document.createElement('li');
+  li.className = `fade-in rounded-lg border px-3 py-2 ${styles[type] || styles.step}`;
+  li.innerHTML = html;
+  const log = $('#pdaLog');
+  log.appendChild(li);
+  log.scrollTop = log.scrollHeight;
+}
+
+/* Menggambar diagram transisi (SVG) untuk mesin terpilih */
+function drawPdaDiagram() {
+  const svg = $('#pdaDiagram');
+  const M = pda.m;
+  const R = 30;
+  svg.innerHTML = '';
+
+  const defs = svgEl('defs');
+  [['arrow-pda', '#94a3b8'], ['arrow-pda-active', '#10b981']].forEach(([id, color]) => {
+    const marker = svgEl('marker', { id, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' });
+    marker.appendChild(svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: color }));
+    defs.appendChild(marker);
+  });
+  svg.appendChild(defs);
+
+  const pos = {};
+  M.states.forEach(s => { pos[s.id] = s; });
+
+  // Panah-panah transisi
+  M.edges.forEach(e => {
+    const a = pos[e.from], b = pos[e.to];
+    const g = svgEl('g', { class: 'edge-g', 'data-edge': e.id });
+    let d, labels = [];
+    const n = e.label.length;
+
+    if (e.from === e.to) {
+      // Self-loop di atas state
+      d = `M ${a.x - 14} ${a.y - R + 3} C ${a.x - 55} ${a.y - 100}, ${a.x + 55} ${a.y - 100}, ${a.x + 14} ${a.y - R + 3}`;
+      e.label.forEach((txt, i) => labels.push({ x: a.x, y: a.y - 88 - (n - 1 - i) * 15, txt }));
+    } else if (e.curve) {
+      // Panah melengkung di bawah
+      const sx = a.x + R * 0.6, sy = a.y + R * 0.8, ex = b.x - R * 0.6 - 2, ey = b.y + R * 0.8 + 2;
+      const cx = (a.x + b.x) / 2, cy = a.y + e.curve * 2.2;
+      d = `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`;
+      const midY = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+      e.label.forEach((txt, i) => labels.push({ x: cx, y: midY + 18 + i * 15, txt }));
+    } else {
+      // Panah lurus
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const sx = a.x + ux * R, sy = a.y + uy * R, ex = b.x - ux * (R + 2), ey = b.y - uy * (R + 2);
+      d = `M ${sx} ${sy} L ${ex} ${ey}`;
+      const mx = (sx + ex) / 2, my = (sy + ey) / 2;
+      e.label.forEach((txt, i) => labels.push({ x: mx, y: my - 10 - (n - 1 - i) * 15, txt }));
+    }
+    g.appendChild(svgEl('path', { d, class: 'edge-path', 'marker-end': 'url(#arrow-pda)' }));
+    labels.forEach(l => g.appendChild(svgEl('text', { x: l.x, y: l.y, class: 'edge-label', 'text-anchor': 'middle' }, l.txt)));
+    svg.appendChild(g);
+  });
+
+  // Lingkaran state
+  M.states.forEach(s => {
+    const g = svgEl('g', { class: 'state-g', 'data-id': s.id });
+    if (s.id === M.start) {
+      g.appendChild(svgEl('path', { d: `M ${s.x - R - 48} ${s.y} L ${s.x - R - 3} ${s.y}`, class: 'edge-path', 'marker-end': 'url(#arrow-pda)' }));
+      g.appendChild(svgEl('text', { x: s.x - R - 46, y: s.y - 8, class: 'svg-note' }, 'start'));
+    }
+    g.appendChild(svgEl('circle', { cx: s.x, cy: s.y, r: R, class: 'state-circle' }));
+    if (M.accept.includes(s.id)) g.appendChild(svgEl('circle', { cx: s.x, cy: s.y, r: R - 6, class: 'state-inner' }));
+    g.appendChild(svgEl('text', { x: s.x, y: s.y + 5, 'text-anchor': 'middle', class: 'state-label' }, s.id));
+    svg.appendChild(g);
+  });
+}
+
+/* Memperbarui tampilan diagram, pita, stack, dan status */
+function renderPda() {
+  // Diagram
+  $$('#pdaDiagram .state-g').forEach(g => {
+    const here = g.dataset.id === pda.state;
+    g.classList.toggle('active', here && (pda.status === 'ready' || pda.status === 'running'));
+    g.classList.toggle('accepted', here && pda.status === 'accepted');
+    g.classList.toggle('rejected', here && pda.status === 'rejected');
+  });
+  $$('#pdaDiagram .edge-g').forEach(g => {
+    const on = g.dataset.edge === pda.lastEdge;
+    g.classList.toggle('active', on);
+    g.querySelector('path').setAttribute('marker-end', on ? 'url(#arrow-pda-active)' : 'url(#arrow-pda)');
+  });
+
+  // Pita input
+  const tape = $('#pdaTape');
+  tape.innerHTML = '';
+  const cells = pda.input.split('').concat(['⊔']);
+  cells.forEach((ch, i) => {
+    const cell = document.createElement('div');
+    const isEnd = i === cells.length - 1;
+    cell.className = 'tape-cell flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white font-mono text-lg font-bold sm:h-11 sm:w-11 dark:border-slate-600 dark:bg-slate-800' + (isEnd ? ' text-slate-400' : '');
+    if (i < pda.pos) cell.classList.add('done');
+    if (i === pda.pos) cell.classList.add('head');
+    cell.textContent = ch;
+    tape.appendChild(cell);
+  });
+
+  // Stack
+  const stackBox = $('#pdaStack');
+  stackBox.innerHTML = '';
+  pda.stack.forEach((s, i) => {
+    const item = document.createElement('div');
+    const base = s === 'Z'
+      ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+      : 'bg-indigo-500 text-white dark:bg-indigo-600';
+    item.className = `relative rounded-lg py-2 text-center font-mono font-bold ${base}` + (i < pda.newCount ? ' stack-new' : '');
+    item.textContent = sym(s);
+    if (i === 0) {
+      const tag = document.createElement('span');
+      tag.className = 'absolute -top-2 right-1 rounded bg-amber-400 px-1 text-[10px] font-bold text-amber-950';
+      tag.textContent = 'top';
+      item.appendChild(tag);
+    }
+    stackBox.appendChild(item);
+  });
+
+  // Status
+  $('#pdaState').textContent = pda.state;
+  $('#pdaSteps').textContent = pda.steps;
+  $('#pdaRemain').textContent = pda.input.slice(pda.pos) || 'ε';
+  $('#pdaTop').textContent = pda.stack.length ? sym(pda.stack[0]) : '—';
+  $('#pdaID').textContent = idString();
+
+  const badge = $('#pdaBadge');
+  const badges = {
+    ready: ['Siap', 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'],
+    running: ['Berjalan', 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'],
+    accepted: ['✓ DITERIMA', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'],
+    rejected: ['✗ DITOLAK', 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300']
+  };
+  const [txt, cls] = badges[pda.status];
+  badge.textContent = txt;
+  badge.className = 'rounded-full px-2.5 py-1 text-xs font-bold ' + cls;
+
+  const finished = pda.status === 'accepted' || pda.status === 'rejected';
+  $('#pdaStep').disabled = finished;
+  $('#pdaPlay').textContent = pda.timer ? '❚❚ Pause' : (finished ? '↻ Ulang' : '▶ Play');
+}
+
+function pdaFinish(ok, msg) {
+  pda.status = ok ? 'accepted' : 'rejected';
+  if (!ok) pda.lastEdge = null;
+  pdaLog(msg, ok ? 'ok' : 'err');
+  pdaStopPlay();
+  renderPda();
+}
+
+/* Satu langkah eksekusi PDA */
+function pdaStep() {
+  if (pda.status === 'accepted' || pda.status === 'rejected') { pdaStopPlay(); return; }
+  pda.status = 'running';
+  pda.newCount = 0;
+
+  const M = pda.m;
+  const top = pda.stack[0];
+  const atEnd = pda.pos >= pda.input.length;
+  let t;
+
+  if (!atEnd) {
+    const ch = pda.input[pda.pos];
+    t = M.transitions.find(x => x.from === pda.state && x.read === ch && x.pop === top);
+    if (!t) return pdaFinish(false, `<b>Macet.</b> δ(${pda.state}, '${escapeHTML(ch)}', ${sym(top)}) tidak terdefinisi, padahal input belum habis. String <b>DITOLAK</b>.`);
+  } else {
+    t = M.transitions.find(x => x.from === pda.state && x.read === '' && x.pop === top);
+    if (!t) return pdaFinish(false, `<b>Input habis</b>, tetapi dari ${pda.state} dengan top ${sym(top)} tidak ada transisi ε ke state akhir (stack belum kembali ke Z₀). String <b>DITOLAK</b>.`);
+  }
+
+  // Terapkan transisi
+  const readTxt = t.read ? `'${escapeHTML(t.read)}'` : 'ε';
+  const action = describeAction(t, top);
+  pda.stack.shift();
+  pda.stack = t.push.concat(pda.stack);
+  pda.newCount = t.push.length === 0 ? 0 : (t.push[t.push.length - 1] === top ? t.push.length - 1 : t.push.length);
+  if (t.read) pda.pos++;
+  pda.state = t.to;
+  pda.steps++;
+  pda.lastEdge = t.edge;
+
+  pdaLog(`<span class="mr-1 rounded bg-indigo-600 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">#${pda.steps}</span>
+    <span class="font-mono">δ(${t.from}, ${readTxt}, ${sym(top)}) = (${t.to}, ${t.push.map(sym).join('') || 'ε'})</span> → ${t.read ? 'baca ' + readTxt + ', ' : 'tanpa membaca input, '}${action}.
+    <div class="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">⊢ ${escapeHTML(idString())}</div>`);
+
+  if (pda.pos >= pda.input.length && M.accept.includes(pda.state)) {
+    return pdaFinish(true, `<b>Input habis dan mesin berada di state akhir ${pda.state}.</b> String "${escapeHTML(pda.input) || 'ε'}" <b>DITERIMA</b> ✓`);
+  }
+  renderPda();
+}
+
+function pdaStopPlay() {
+  if (pda.timer) { clearInterval(pda.timer); pda.timer = null; }
+}
+function pdaStartPlay() {
+  pdaStopPlay();
+  const speed = PDA_SPEEDS[Number($('#pdaSpeed').value) - 1].ms;
+  pda.timer = setInterval(pdaStep, speed);
+  renderPda();
+}
+function pdaTogglePlay() {
+  if (pda.timer) { pdaStopPlay(); renderPda(); return; }
+  if (pda.status === 'accepted' || pda.status === 'rejected') pdaReset();
+  pdaStep();
+  if (pda.status === 'running') pdaStartPlay();
+}
+
+/* Reset simulasi berdasarkan isi kolom input */
+function pdaReset() {
+  pdaStopPlay();
+  const raw = $('#pdaInput').value.replace(/\s+/g, '').slice(0, 16);
+  $('#pdaInput').value = raw;
+  Object.assign(pda, { input: raw, pos: 0, state: pda.m.start, stack: ['Z'], status: 'ready', steps: 0, lastEdge: null, newCount: 1 });
+  $('#pdaLog').innerHTML = '';
+  pdaLog(`<b>Konfigurasi awal:</b> <span class="font-mono">${escapeHTML(idString())}</span>. Head di simbol pertama, stack hanya berisi Z₀. Tekan <b>Next Step</b> atau <b>Play</b>.`, 'info');
+  const invalid = [...new Set(raw.split('').filter(c => !pda.m.alphabet.includes(c)))];
+  if (invalid.length) pdaLog(`Perhatian: simbol <b>${escapeHTML(invalid.join(', '))}</b> bukan anggota alfabet {${pda.m.alphabet.join(', ')}}. Mesin akan macet saat membacanya.`, 'warn');
+  renderPda();
+}
+
+/* Memuat mesin baru dari dropdown */
+function pdaLoadMachine() {
+  pdaStopPlay();
+  pda.m = PDA_MACHINES[$('#pdaMachine').value];
+  $('#pdaInfo').innerHTML = `<div class="font-mono text-xs text-indigo-600 dark:text-indigo-300">Grammar: ${pda.m.grammar}</div><p class="mt-1.5">${pda.m.desc}</p>`;
+  const presetBox = $('#pdaPresets');
+  presetBox.innerHTML = '';
+  pda.m.presets.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs transition hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:text-indigo-300';
+    b.textContent = p === '' ? 'ε (kosong)' : p;
+    b.addEventListener('click', () => { $('#pdaInput').value = p; pdaReset(); });
+    presetBox.appendChild(b);
+  });
+  $('#pdaInput').value = pda.m.presets[0];
+  drawPdaDiagram();
+  pdaReset();
+}
+
+function initPda() {
+  $('#pdaMachine').addEventListener('change', pdaLoadMachine);
+  $('#pdaInput').addEventListener('input', pdaReset);
+  $('#pdaStep').addEventListener('click', () => { pdaStopPlay(); pdaStep(); });
+  $('#pdaPlay').addEventListener('click', pdaTogglePlay);
+  $('#pdaReset').addEventListener('click', pdaReset);
+  $('#pdaSpeed').addEventListener('input', () => {
+    $('#pdaSpeedLabel').textContent = PDA_SPEEDS[Number($('#pdaSpeed').value) - 1].label;
+    if (pda.timer) pdaStartPlay();
+  });
+  pdaLoadMachine();
+}
+
+/* =========================================================
+   8. SIMULATOR DERIVASI & PARSE TREE  (S → aSb | ε)
+   ========================================================= */
+const der = { n: 3, cur: 0, timer: null };
+
+function derForms(n) {
+  const forms = [];
+  for (let k = 0; k <= n; k++) forms.push({ form: 'a'.repeat(k) + 'S' + 'b'.repeat(k), rule: k === 0 ? 'simbol awal' : 'S → aSb' });
+  forms.push({ form: 'a'.repeat(n) + 'b'.repeat(n), rule: 'S → ε' });
+  return forms;
+}
+
+function drawDerTree() {
+  const svg = $('#derTree');
+  svg.innerHTML = '';
+  const { n, cur } = der;
+  const cx = 180, dy = 60, y0 = 32, off = 80;
+  const lines = [], nodes = [];
+  const levels = Math.min(cur, n);
+
+  for (let k = 0; k <= levels; k++) {
+    const y = y0 + k * dy;
+    if (k < cur && k < n) {
+      lines.push([cx, y, cx - off, y + dy], [cx, y, cx, y + dy], [cx, y, cx + off, y + dy]);
+      nodes.push({ x: cx - off, y: y + dy, t: 'a', term: true }, { x: cx + off, y: y + dy, t: 'b', term: true });
+    }
+    nodes.push({ x: cx, y, t: 'S', term: false, frontier: k === levels && cur <= n });
+  }
+  if (cur === n + 1) {
+    const y = y0 + n * dy;
+    lines.push([cx, y, cx, y + dy]);
+    nodes.push({ x: cx, y: y + dy, t: 'ε', term: true });
+  }
+
+  lines.forEach(([x1, y1, x2, y2]) => svg.appendChild(svgEl('line', { x1, y1: y1 + 17, x2, y2: y2 - 17, class: 'tree-line' })));
+  nodes.forEach(nd => {
+    const g = svgEl('g', { class: (nd.term ? 'tree-term' : 'tree-var') + (nd.frontier ? ' tree-frontier' : '') + ' fade-in' });
+    g.appendChild(svgEl('circle', { cx: nd.x, cy: nd.y, r: 17 }));
+    g.appendChild(svgEl('text', { x: nd.x, y: nd.y + 5, 'text-anchor': 'middle' }, nd.t));
+    svg.appendChild(g);
+  });
+}
+
+function renderDer() {
+  const forms = derForms(der.n);
+  const total = forms.length - 1;
+  const list = $('#derSteps');
+  list.innerHTML = '';
+  for (let i = 0; i <= der.cur; i++) {
+    const f = forms[i];
+    const isLast = i === der.cur;
+    const shown = f.form === '' ? 'ε' : f.form;
+    const html = escapeHTML(shown).replace('S', isLast && der.cur <= der.n
+      ? '<mark class="rounded bg-amber-200 px-0.5 text-amber-900 dark:bg-amber-400/30 dark:text-amber-200">S</mark>'
+      : '<span class="text-indigo-600 dark:text-indigo-300">S</span>');
+    const li = document.createElement('li');
+    li.className = 'fade-in flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ' +
+      (isLast && der.cur === total ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700');
+    li.innerHTML = `<span class="font-mono text-base"><span class="mr-2 text-slate-400">${i === 0 ? '&nbsp;&nbsp;' : '⇒'}</span>${html}</span><span class="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">${f.rule}</span>`;
+    list.appendChild(li);
+  }
+
+  // Penjelasan status
+  let msg;
+  if (der.cur === 0) msg = `Derivasi dimulai dari simbol awal <b>S</b>. Target: menghasilkan <b>${der.n}</b> huruf a diikuti <b>${der.n}</b> huruf b.`;
+  else if (der.cur <= der.n) msg = `Langkah ${der.cur}: aturan <b>S → aSb</b> membungkus S dengan satu <b>a</b> di kiri dan satu <b>b</b> di kanan. Sekarang ada ${der.cur} pasang a–b.`;
+  else msg = `Langkah terakhir: <b>S → ε</b> menghapus variabel. Tidak ada variabel tersisa, sehingga string <b>${'a'.repeat(der.n) + 'b'.repeat(der.n) || 'ε'}</b> ∈ L(G). ✓`;
+  $('#derExplain').innerHTML = msg;
+
+  $('#derProgress').textContent = `${der.cur} / ${total}`;
+  $('#derBar').style.width = (total ? (der.cur / total) * 100 : 100) + '%';
+  $('#derPrev').disabled = der.cur === 0;
+  $('#derNext').disabled = der.cur === total;
+  $('#derPlay').textContent = der.timer ? '❚❚ Pause' : '▶ Play';
+  drawDerTree();
+}
+
+function derStopPlay() { if (der.timer) { clearInterval(der.timer); der.timer = null; } }
+function derNext() {
+  const total = derForms(der.n).length - 1;
+  if (der.cur < total) der.cur++;
+  if (der.cur >= total) derStopPlay();
+  renderDer();
+}
+function derTogglePlay() {
+  if (der.timer) { derStopPlay(); renderDer(); return; }
+  const total = derForms(der.n).length - 1;
+  if (der.cur >= total) der.cur = 0;
+  der.timer = setInterval(derNext, 900);
+  renderDer();
+}
+function derReset() { derStopPlay(); der.cur = 0; renderDer(); }
+
+function initDerivation() {
+  $('#derN').addEventListener('input', e => {
+    der.n = Number(e.target.value);
+    $('#derNLabel').textContent = `n = ${der.n}`;
+    $('#derTarget').textContent = 'a'.repeat(der.n) + 'b'.repeat(der.n) || 'ε';
+    derReset();
+  });
+  $('#derNext').addEventListener('click', () => { derStopPlay(); derNext(); });
+  $('#derPrev').addEventListener('click', () => { derStopPlay(); if (der.cur > 0) der.cur--; renderDer(); });
+  $('#derPlay').addEventListener('click', derTogglePlay);
+  $('#derReset').addEventListener('click', derReset);
+  renderDer();
+}
+
+/* =========================================================
+   9. PARSE TREE STATIS (Studi Kasus)
+   ========================================================= */
+function drawStaticTree(svgId, nodes, edges) {
+  const svg = document.getElementById(svgId);
+  const map = {};
+  nodes.forEach(n => { map[n.id] = n; });
+  edges.forEach(([a, b]) => svg.appendChild(svgEl('line', { x1: map[a].x, y1: map[a].y + 15, x2: map[b].x, y2: map[b].y - 15, class: 'tree-line' })));
+  nodes.forEach(n => {
+    const g = svgEl('g', { class: n.term ? 'tree-term' : 'tree-var' });
+    const w = Math.max(32, n.label.length * 10 + 16);
+    g.appendChild(svgEl('rect', { x: n.x - w / 2, y: n.y - 15, width: w, height: 30, rx: 9 }));
+    g.appendChild(svgEl('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle' }, n.label));
+    svg.appendChild(g);
+  });
+}
+
+function initCaseTree() {
+  const nodes = [
+    { id: 'E0', label: 'E', x: 300, y: 25 },
+    { id: 'E1', label: 'E', x: 130, y: 95 }, { id: 'plus', label: '+', x: 300, y: 95, term: true }, { id: 'T1', label: 'T', x: 470, y: 95 },
+    { id: 'T2', label: 'T', x: 130, y: 160 }, { id: 'T3', label: 'T', x: 370, y: 160 }, { id: 'mul', label: '*', x: 470, y: 160, term: true }, { id: 'F3', label: 'F', x: 570, y: 160 },
+    { id: 'F1', label: 'F', x: 130, y: 220 }, { id: 'F2', label: 'F', x: 370, y: 220 }, { id: 'id3', label: 'id', x: 570, y: 220, term: true },
+    { id: 'id1', label: 'id', x: 130, y: 280, term: true }, { id: 'id2', label: 'id', x: 370, y: 280, term: true }
+  ];
+  const edges = [['E0', 'E1'], ['E0', 'plus'], ['E0', 'T1'], ['E1', 'T2'], ['T2', 'F1'], ['F1', 'id1'],
+    ['T1', 'T3'], ['T1', 'mul'], ['T1', 'F3'], ['T3', 'F2'], ['F2', 'id2'], ['F3', 'id3']];
+  drawStaticTree('caseTree', nodes, edges);
+}
+
+/* =========================================================
+   10. KUIS EVALUASI
+   ========================================================= */
+const QUIZ = [
+  {
+    q: 'Manakah bentuk aturan produksi yang PASTI dimiliki Context-Free Grammar?',
+    options: ['αAβ → αγβ', 'A → γ, dengan ruas kiri tepat satu variabel', 'A → aB atau A → a saja', 'α → β tanpa batasan'],
+    answer: 1,
+    explain: 'Pada CFG, ruas kiri setiap aturan hanya satu variabel sehingga penggantian tidak bergantung pada konteks. αAβ → αγβ adalah bentuk context-sensitive.'
+  },
+  {
+    q: 'Mesin abstrak yang ekuivalen (setara kekuatannya) dengan Context-Free Grammar adalah…',
+    options: ['Finite Automata', 'Pushdown Automata (nondeterministik)', 'Linear Bounded Automata', 'Mealy Machine'],
+    answer: 1,
+    explain: 'Sebuah bahasa bebas konteks jika dan hanya jika dikenali oleh PDA nondeterministik. FA hanya untuk bahasa reguler, LBA untuk context-sensitive.'
+  },
+  {
+    q: 'Mengapa { aⁿbⁿ | n ≥ 0 } tidak dapat dikenali oleh Finite Automata?',
+    options: ['Karena alfabetnya terlalu sedikit', 'Karena FA tidak bisa membaca huruf b', 'Karena FA hanya punya memori berupa state yang terbatas, sehingga tidak bisa menghitung n yang tak terbatas', 'Karena bahasa itu kosong'],
+    answer: 2,
+    explain: 'FA tidak punya memori tambahan. Untuk mencocokkan jumlah a dan b yang bisa sebesar apa pun dibutuhkan memori tak terbatas, seperti stack pada PDA.'
+  },
+  {
+    q: 'Bahasa manakah yang BUKAN bahasa bebas konteks?',
+    options: ['{ aⁿbⁿ | n ≥ 0 }', 'Himpunan string kurung seimbang', '{ aⁿbⁿcⁿ | n ≥ 1 }', '{ w c wᴿ | w ∈ {a,b}* }'],
+    answer: 2,
+    explain: 'aⁿbⁿcⁿ membutuhkan pencocokan tiga kelompok sekaligus; satu stack tidak cukup. Dengan Pumping Lemma CFL terbukti ia bukan CFL, melainkan context-sensitive (Tipe 1).'
+  },
+  {
+    q: 'Sebuah grammar disebut ambigu apabila…',
+    options: ['Memiliki lebih dari satu simbol awal', 'Ada string yang memiliki lebih dari satu parse tree (atau derivasi paling kiri)', 'Mengandung aturan ε', 'Mengandung rekursi kiri'],
+    answer: 1,
+    explain: 'Ambiguitas berarti satu string dapat diurai dengan lebih dari satu struktur pohon. Ini berbahaya bagi compiler karena makna program menjadi tidak pasti.'
+  }
+];
+
+const quiz = { answers: [] };
+
+function renderQuiz() {
+  const list = $('#quizList');
+  list.innerHTML = '';
+  quiz.answers = new Array(QUIZ.length).fill(null);
+  QUIZ.forEach((item, qi) => {
+    const card = document.createElement('div');
+    card.className = 'card p-5 sm:p-6';
+    card.innerHTML = `
+      <div class="flex gap-3">
+        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white">${qi + 1}</span>
+        <p class="font-semibold text-slate-900 dark:text-white">${escapeHTML(item.q)}</p>
+      </div>
+      <div class="mt-4 grid gap-2" data-q="${qi}">
+        ${item.options.map((opt, oi) => `
+          <button type="button" data-o="${oi}" class="quiz-opt flex w-full items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left text-sm transition hover:border-indigo-400 hover:bg-indigo-50/50 dark:border-slate-700 dark:hover:bg-slate-800">
+            <span class="mt-px font-mono text-xs font-bold text-slate-400">${String.fromCharCode(65 + oi)}</span><span>${escapeHTML(opt)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="quiz-feedback mt-4 hidden rounded-xl p-4 text-sm"></div>`;
+    list.appendChild(card);
+  });
+  $('#quizResult').classList.add('hidden');
+  updateQuizScore();
+}
+
+function answerQuiz(qi, oi, card) {
+  if (quiz.answers[qi] !== null) return;
+  quiz.answers[qi] = oi;
+  const item = QUIZ[qi];
+  const correct = oi === item.answer;
+  $$('.quiz-opt', card).forEach(btn => {
+    const idx = Number(btn.dataset.o);
+    btn.disabled = true;
+    btn.classList.remove('hover:border-indigo-400', 'hover:bg-indigo-50/50');
+    if (idx === item.answer) btn.classList.add('opt-correct');
+    else if (idx === oi) btn.classList.add('opt-wrong');
+    else btn.classList.add('opacity-60');
+  });
+  const fb = $('.quiz-feedback', card);
+  fb.classList.remove('hidden');
+  fb.className = 'quiz-feedback mt-4 rounded-xl p-4 text-sm fade-in ' + (correct
+    ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200'
+    : 'bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-200');
+  fb.innerHTML = correct
+    ? `<b>✓ Benar!</b> ${escapeHTML(item.explain)}`
+    : `<b>✗ Kurang tepat.</b> Jawaban benar: <b>${String.fromCharCode(65 + item.answer)}</b>. ${escapeHTML(item.explain)}`;
+  updateQuizScore();
+}
+
+function updateQuizScore() {
+  const answered = quiz.answers.filter(a => a !== null).length;
+  const score = quiz.answers.filter((a, i) => a === QUIZ[i].answer).length;
+  $('#quizScore').textContent = `${score} / ${QUIZ.length}`;
+  $('#quizBar').style.width = (score / QUIZ.length) * 100 + '%';
+  if (answered === QUIZ.length) {
+    const pct = Math.round((score / QUIZ.length) * 100);
+    const [emoji, title, text] = pct === 100 ? ['🏆', 'Sempurna!', 'Kamu sudah menguasai konsep Context-Free Language dengan sangat baik.']
+      : pct >= 60 ? ['👍', 'Bagus!', 'Pemahamanmu sudah baik. Tinjau kembali penjelasan soal yang salah.']
+      : ['📚', 'Ayo belajar lagi', 'Coba ulangi Bagian 1 dan simulasi PDA, lalu kerjakan kuis sekali lagi.'];
+    $('#quizResultEmoji').textContent = emoji;
+    $('#quizResultTitle').textContent = `${title} Skor akhir: ${score}/${QUIZ.length} (${pct}%)`;
+    $('#quizResultText').textContent = text;
+    $('#quizResult').classList.remove('hidden');
+  }
+}
+
+function initQuiz() {
+  $('#quizList').addEventListener('click', e => {
+    const btn = e.target.closest('.quiz-opt');
+    if (!btn) return;
+    const group = btn.closest('[data-q]');
+    answerQuiz(Number(group.dataset.q), Number(btn.dataset.o), btn.closest('.card'));
+  });
+  $('#quizRetry').addEventListener('click', () => {
+    renderQuiz();
+    $('#kuis').scrollIntoView({ behavior: 'smooth' });
+  });
+  renderQuiz();
+}
+
+/* ---------- 11. Inisialisasi ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  initNav();
+  initTabs();
+  initCopy();
+  initPda();
+  initDerivation();
+  initCaseTree();
+  initQuiz();
+});
+window.addEventListener('load', () => renderMath());
+</script>
+</body>
+</html>
